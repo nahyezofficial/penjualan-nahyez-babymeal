@@ -879,7 +879,7 @@
       const payments=(r.payments||[]).map(x=>`<tr><td>${escHtml(x.JenisPembayaran)}</td><td>${formatRupiah(x.Nominal)}</td></tr>`).join('')||'<tr><td colspan="2">Tidak ada pembayaran non-tunai.</td></tr>';
       const debts=(r.debts||[]).map(x=>`<tr><td>${escHtml(x.NamaPelanggan||x.PelangganID)}</td><td>${formatRupiah(x.NominalUtang)}</td></tr>`).join('')||'<tr><td colspan="2">Tidak ada piutang baru.</td></tr>';
       const paid=(r.debtPayments||[]).map(x=>`<tr><td>${escHtml(x.PelangganID)}</td><td>${formatRupiah(x.NominalPembayaran)}</td></tr>`).join('')||'<tr><td colspan="2">Tidak ada pembayaran piutang.</td></tr>';
-      const transfers=(r.transfers||[]).map(x=>`<tr><td>${escHtml(x.OutletAsal)} → ${escHtml(x.OutletTujuan)}</td><td>${escHtml(x.TotalCupDiambil)}</td><td>${formatRupiah(x.TarifBensin)}</td></tr>`).join('')||'<tr><td colspan="3">Tidak ada transfer stok.</td></tr>';
+      const transfers=(r.transfers||[]).map(x=>{const outgoing=String(x.OutletAsal)===String(r.outletId);const details=(r.transferDetails||[]).filter(d=>String(d.TransferID)===String(x.TransferID)).map(d=>`${escHtml(d.NamaProduk)} ${Number(d.JumlahCup)||0}`).join(', ');return `<tr><td>${outgoing?'Transfer Keluar':'Transfer Masuk'}</td><td>${escHtml(x.OutletAsal)} → ${escHtml(x.OutletTujuan)}</td><td>${escHtml(x.TotalCupDiambil||'—')}</td><td>${details||'—'}</td><td>${formatRupiah(x.TarifBensin)}</td></tr>`;}).join('')||'<tr><td colspan="5">Tidak ada transfer stok.</td></tr>';
       const stockLabels={bubur:'Bubur',puding:'Puding',nasitim:'Nasi Tim',oatmeal:'Oatmeal',abon:'Abon'};
       const stockHtml=r.stockSnapshot?`<h4>Sisa Stok Setelah Transaksi</h4><div class="review-stock-grid">${Object.entries(r.stockSnapshot).map(([k,v])=>`<div class="review-stock"><span>${stockLabels[k]||escHtml(k)}</span><strong>${Number(v)||0}</strong></div>`).join('')}</div>`:'<div class="report-status warning">Snapshot sisa stok belum tersedia untuk laporan ini.</div>';
       body.innerHTML=`<div class="info-grid"><article class="info-card"><span class="card-label">OMZET</span><strong>${formatRupiah(h.TotalOmzet)}</strong></article><article class="info-card"><span class="card-label">QRIS</span><strong>${formatRupiah(h.TotalQRIS)}</strong></article><article class="info-card"><span class="card-label">TRANSFER</span><strong>${formatRupiah(h.TotalTransfer)}</strong></article><article class="info-card"><span class="card-label">PIUTANG BARU</span><strong>${formatRupiah(h.TotalUtangBaru)}</strong></article><article class="info-card"><span class="card-label">PEMBAYARAN PIUTANG</span><strong>${formatRupiah(h.TotalPembayaranUtang)}</strong></article>${r.dailyFeeEnabled!==false?`<article class="info-card"><span class="card-label">DAILY FEE</span><strong>${formatRupiah(h.TotalDailyFee)}</strong></article>`:''}<article class="info-card"><span class="card-label">SETORAN TUNAI</span><strong>${formatRupiah(h.SetoranTunai)}</strong></article></div>${stockHtml}
@@ -887,7 +887,7 @@
       <h4>Pembayaran Non-Tunai</h4><div class="review-table-wrap"><table class="review-table"><thead><tr><th>Metode</th><th>Nominal</th></tr></thead><tbody>${payments}</tbody></table></div>
       <h4>Piutang Baru</h4><div class="review-table-wrap"><table class="review-table"><thead><tr><th>Pelanggan</th><th>Nominal</th></tr></thead><tbody>${debts}</tbody></table></div>
       <h4>Pembayaran Piutang</h4><div class="review-table-wrap"><table class="review-table"><thead><tr><th>Pelanggan ID</th><th>Nominal</th></tr></thead><tbody>${paid}</tbody></table></div>
-      <h4>Pengambilan Stok</h4><div class="review-table-wrap"><table class="review-table"><thead><tr><th>Rute</th><th>Jumlah Cup</th><th>Tarif Bensin</th></tr></thead><tbody>${transfers}</tbody></table></div>
+      <h4>Transfer Stok</h4><div class="review-table-wrap"><table class="review-table"><thead><tr><th>Jenis</th><th>Rute</th><th>Total Cup</th><th>Rincian Produk</th><th>Tarif Bensin</th></tr></thead><tbody>${transfers}</tbody></table></div>
       <div class="crew-note-highlight"><span class="crew-note-title">✎ CATATAN CREW</span><p>${escHtml(h.Catatan||'Tidak ada catatan dari Crew.')}</p></div>`;
       approve.dataset.reportId=laporanId;approve.classList.toggle('hidden',state!=='MENUNGGU_PEMERIKSAAN');approve.disabled=state!=='MENUNGGU_PEMERIKSAAN';const correctionToggle=$('ownerCorrectionToggle');if(correctionToggle){correctionToggle.classList.toggle('hidden',state!=='MENUNGGU_PEMERIKSAAN');correctionToggle.dataset.reportId=laporanId;}const correctionPanel=$('ownerCorrectionPanel');if(correctionPanel){correctionPanel.classList.add('hidden');correctionPanel.innerHTML='';}
       statusBox.textContent=state==='MENUNGGU_PEMERIKSAAN'?'Periksa seluruh data. Persetujuan akan mengunci laporan menjadi FINAL.':'Laporan ini bukan antrean persetujuan aktif; hanya dapat dilihat.';statusBox.className='report-status '+(state==='MENUNGGU_PEMERIKSAAN'?'success':'warning');
@@ -998,12 +998,66 @@
 
   $('reloadResumeButton')?.addEventListener('click',loadReportResume);
 
+  // RC4.3 — Transfer stok mandiri tanpa menunggu submit laporan.
+  let transferOutlets=[];
+  let transferProducts=[];
+  function transferStatus(message,type=""){const el=$("standaloneTransferStatus");el.textContent=message;el.className=`report-status ${type}`.trim();}
+  async function loadTransferOutlets(){
+    const user=window.currentNahyezUser||{},origin=$("transferOrigin"),dest=$("transferDestination");
+    const [r,history]=await Promise.all([user.role==="OWNER"?NahyezAPI.getActiveOutlets():Promise.resolve(null),NahyezAPI.getStockTransfers()]);transferOutlets=(r?.outlet||history.outlets||[]);
+    origin.replaceChildren();dest.replaceChildren();
+    if(user.role==="OWNER") {origin.add(new Option("Pilih outlet asal",""));transferOutlets.forEach(o=>origin.add(new Option(o.namaOutlet,o.outletId)));}
+    else {const id=String(user.outletId||"");origin.add(new Option(user.outletNama||id,id));origin.value=id;$("transferOriginWrap").classList.add("hidden");}
+    dest.add(new Option("Pilih outlet tujuan",""));transferOutlets.filter(o=>o.outletId!==origin.value).forEach(o=>dest.add(new Option(o.namaOutlet,o.outletId)));
+    if(user.role==="OWNER")origin.addEventListener("change",()=>{const keep=dest.value;dest.replaceChildren(new Option("Pilih outlet tujuan",""));transferOutlets.filter(o=>o.outletId!==origin.value).forEach(o=>dest.add(new Option(o.namaOutlet,o.outletId)));if([...dest.options].some(x=>x.value===keep))dest.value=keep;loadStandaloneTransferProducts();});
+    await loadStandaloneTransferProducts();
+  }
+  async function loadStandaloneTransferProducts(){
+    const outletId=$("transferOrigin").value,host=$("standaloneTransferProducts");if(!outletId){host.textContent="Pilih outlet asal untuk memuat produk.";return;}
+    host.innerHTML='<div class="report-status">Memuat produk aktif...</div>';
+    try{const r=await NahyezAPI.getProductPrices(outletId);transferProducts=r.harga||[];host.replaceChildren();if(!transferProducts.length){host.textContent="Tidak ada produk aktif.";return;}
+      transferProducts.forEach(p=>{const row=document.createElement("label");row.className="product-entry-row";row.innerHTML=`<span class="product-entry-name">${escHtml(p.namaProduk)}<small>${escHtml(p.produkId)}</small></span><input class="report-select" type="number" min="0" step="1" value="0" inputmode="numeric" data-transfer-product="${escHtml(p.produkId)}" aria-label="Jumlah ${escHtml(p.namaProduk)}">`;host.appendChild(row);});
+    }catch(e){host.innerHTML=`<div class="report-status error">${escHtml(e.message||"Gagal memuat produk")}</div>`;}
+  }
+  async function loadStandaloneTransferHistory(){
+    const host=$("standaloneTransferHistory");host.innerHTML='<div class="report-status">Memuat riwayat transfer...</div>';
+    try{const r=await NahyezAPI.getStockTransfers(),items=r.transfers||[];if(!items.length){host.innerHTML='<div class="report-status">Belum ada transfer stok mandiri.</div>';return;}
+      host.replaceChildren();items.forEach(t=>{const card=document.createElement("article");card.className="resume-card";const title=document.createElement("strong");title.textContent=`${t.outletAsal} → ${t.outletTujuan}`;const meta=document.createElement("p");meta.textContent=`${t.transferId} · ${t.tanggal} · ${t.status}`;const detail=document.createElement("p");detail.textContent=(t.items||[]).map(x=>`${x.namaProduk}: ${x.jumlahCup}`).join(" | ");card.append(title,meta,detail);
+        if(window.currentNahyezUser?.role==="OWNER"&&String(t.status).toUpperCase()!=="BATAL"){
+          const editBtn=document.createElement("button");editBtn.type="button";editBtn.className="secondary-action";editBtn.textContent="Koreksi Jumlah Produk";editBtn.addEventListener("click",async()=>{
+            const current=(t.items||[]).map(x=>`${x.produkId}=${x.jumlahCup}`).join("\n");
+            const entered=window.prompt("Masukkan jumlah BARU untuk setiap produk dengan format PRODUK_ID=JUMLAH, satu produk per baris. Isi 0 untuk menghapus produk dari transfer.\n\n"+(t.items||[]).map(x=>`${x.namaProduk} (${x.produkId})`).join("\n"),current);
+            if(entered===null)return;const items=[];for(const line of entered.split(/[\n,;]+/)){const m=line.trim().match(/^([^=]+)=\s*(\d+)$/);if(!m){transferStatus("Format tidak valid. Gunakan PRODUK_ID=JUMLAH.","error");return;}items.push({produkId:m[1].trim(),jumlahCup:Number(m[2])});}
+            const reason=window.prompt("Alasan perubahan jumlah transfer (wajib, minimal 5 karakter):");if(!reason||reason.trim().length<5)return;
+            if(!window.confirm("Simpan koreksi jumlah? Sistem akan mencatat hanya selisih stok pada kedua outlet dan menyimpan riwayat perubahan."))return;
+            editBtn.disabled=true;try{const out=await NahyezAPI.correctStockTransfer({mode:"ubah_jumlah",transferId:t.transferId,items,alasan:reason.trim()});transferStatus(out.pesan||"Jumlah transfer berhasil dikoreksi.","success");await loadStandaloneTransferHistory();}catch(e){transferStatus(e.message||"Koreksi jumlah gagal.","error");editBtn.disabled=false;}
+          });card.appendChild(editBtn);
+          const cancelBtn=document.createElement("button");cancelBtn.type="button";cancelBtn.className="secondary-action";cancelBtn.textContent="Batalkan Transfer";cancelBtn.addEventListener("click",async()=>{const reason=window.prompt("Alasan pembatalan transfer (wajib):");if(!reason||reason.trim().length<5)return;if(!window.confirm("Batalkan transfer ini? Stok akan dikembalikan melalui mutasi pembalik."))return;cancelBtn.disabled=true;try{const out=await NahyezAPI.correctStockTransfer({transferId:t.transferId,alasan:reason.trim()});transferStatus(out.pesan||"Transfer dibatalkan.","success");await loadStandaloneTransferHistory();}catch(e){transferStatus(e.message||"Pembatalan gagal.","error");cancelBtn.disabled=false;}});card.appendChild(cancelBtn);
+        }host.appendChild(card);});
+    }catch(e){host.textContent=e.message||"Riwayat transfer gagal dimuat.";}
+  }
+  async function saveStandaloneTransfer(){
+    const btn=$("saveStandaloneTransfer"),asal=$("transferOrigin").value,tujuan=$("transferDestination").value;
+    if(!asal||!tujuan||asal===tujuan){transferStatus("Pilih outlet asal dan tujuan yang berbeda.","error");return;}
+    const items=[...document.querySelectorAll("[data-transfer-product]")].map(el=>({produkId:el.dataset.transferProduct,jumlahCup:Number(el.value)||0})).filter(x=>x.jumlahCup>0);
+    if(!items.length){transferStatus("Masukkan minimal satu jumlah produk yang akan dipindahkan.","error");return;}
+    if(!window.confirm("Simpan transfer sekarang? Stok asal akan langsung berkurang dan stok tujuan langsung bertambah."))return;
+    btn.disabled=true;btn.querySelector("span").textContent="Menyimpan...";
+    try{const r=await NahyezAPI.createStockTransfer({outletAsal:asal,outletTujuan:tujuan,items});transferStatus(`${r.pesan||"Transfer berhasil disimpan."} ID: ${r.transferId}`,"success");document.querySelectorAll("[data-transfer-product]").forEach(el=>el.value="0");await loadStandaloneTransferHistory();}
+    catch(e){transferStatus(e.message||"Transfer gagal disimpan.","error");}
+    finally{btn.disabled=false;btn.querySelector("span").textContent="Simpan Transfer Stok";}
+  }
+  $("saveStandaloneTransfer")?.addEventListener("click",saveStandaloneTransfer);
+  $("reloadStandaloneTransfers")?.addEventListener("click",loadStandaloneTransferHistory);
+  $("transferDestination")?.addEventListener("change",()=>transferStatus("Periksa kembali rincian sebelum menyimpan transfer."));
+
   // Sidebar navigation V2.5. Dashboard content is retained; unfinished modules are clearly marked.
   function activatePage(pageId) {
     document.querySelectorAll(".app-page").forEach(page => page.classList.toggle("active", page.id === pageId));
     document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.page === pageId));
     const active = document.querySelector(`.nav-item[data-page="${pageId}"]`);
     if (pageId === "pageSettings") loadOperationalSettings();
+    if (pageId === "pageTransfers") { loadTransferOutlets(); loadStandaloneTransferHistory(); }
     if (pageId === "pageStock") loadStockPreparation();
     if (pageId === "pageResume" && window.currentNahyezUser?.role === "OWNER") loadReportResume();
     if (pageId === "pageDebtResume" && window.currentNahyezUser?.role === "OWNER") loadDebtResume();

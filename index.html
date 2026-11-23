@@ -51,7 +51,7 @@
         </form>
         <div id="notice" class="notice" role="status" aria-live="polite"></div>
         <p class="security-note"><span>●</span> Sesi login terlindungi dan berlaku selama 1 jam.</p>
-        <p class="login-version">Versi 3.0.5 RC4.2.4.1</p>
+        <p class="login-version">Versi 3.0.5 RC4.3</p>
       </div>
     </section>
 
@@ -66,6 +66,7 @@
           <button class="nav-item active" data-page="pageDashboard"><span>⌂</span>Dashboard</button>
           <button class="nav-item" data-page="pageStock"><span>▦</span>Input Stok Awal &amp; Modal Kembalian</button>
           <button class="nav-item" data-page="pageInput"><span>＋</span>Input Laporan</button>
+          <button class="nav-item" data-page="pageTransfers"><span>⇄</span>Transfer Stok Antar Outlet</button>
           <button class="nav-item" data-page="pageResume"><span>▤</span>Resume Laporan</button>
           <button class="nav-item" data-page="pageDebtResume"><span>Rp</span>Resume Piutang Pelanggan</button>
           <button class="nav-item" data-page="pageSettings"><span>⚙</span>Pengaturan</button>
@@ -115,6 +116,21 @@
               <div id="stockStatus" class="report-status" aria-live="polite"></div>
               <button id="saveStockPreparationButton" class="report-action" type="button" disabled><span>Simpan Stok Awal &amp; Modal</span><b>→</b></button>
               <p class="report-footnote">Tanggal otomatis mengikuti WIB. Penyimpanan memperbarui persiapan outlet dan tanggal yang sama, bukan membuat catatan ganda.</p>
+            </section>
+          </section>
+          <section class="app-page" id="pageTransfers">
+            <section class="report-panel">
+              <div class="section-heading"><div><p class="section-kicker">PERPINDAHAN PERSEDIAAN</p><h3>Transfer Stok Antar Outlet</h3><p>Transfer dicatat terpisah dari laporan harian. Setelah disimpan, stok asal langsung berkurang dan stok tujuan langsung bertambah.</p></div><span class="section-icon">⇄</span></div>
+              <div id="transferOriginWrap" class="field-group"><label class="field-label" for="transferOrigin">Outlet Asal</label><select id="transferOrigin" class="report-select"><option value="">Pilih outlet asal</option></select></div>
+              <div class="field-group"><label class="field-label" for="transferDestination">Outlet Tujuan</label><select id="transferDestination" class="report-select"><option value="">Pilih outlet tujuan</option></select></div>
+              <div class="section-heading compact-heading"><div><p class="section-kicker">RINCIAN PRODUK</p><h3>Jumlah Stok yang Dipindahkan</h3></div></div>
+              <div id="standaloneTransferProducts" class="product-entry-list"><div class="report-status">Pilih outlet asal untuk memuat produk.</div></div>
+              <div id="standaloneTransferStatus" class="report-status" aria-live="polite"></div>
+              <button id="saveStandaloneTransfer" class="report-action" type="button"><span>Simpan Transfer Stok</span><b>→</b></button>
+            </section>
+            <section class="report-panel">
+              <div class="section-heading"><div><p class="section-kicker">RIWAYAT TRANSAKSI</p><h3>Resume Transfer Stok</h3><p>Transfer keluar dan masuk tersimpan dalam satu ID transaksi.</p></div><button id="reloadStandaloneTransfers" class="secondary-action" type="button">↻ Muat Ulang</button></div>
+              <div id="standaloneTransferHistory" class="report-status">Memuat riwayat transfer...</div>
             </section>
           </section>
           <section class="app-page" id="pageInput">
