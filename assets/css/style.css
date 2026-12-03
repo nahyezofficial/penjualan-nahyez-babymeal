@@ -341,3 +341,4 @@ body{
 #pageTransfers .resume-card{padding:14px 16px;border:1px solid var(--line,#eadfd6);border-radius:14px;background:#fff;margin:10px 0;}
 #pageTransfers .resume-card p{margin:6px 0;color:var(--muted,#806f63);font-size:13px;}
 @media(max-width:560px){#pageTransfers .product-entry-row{align-items:flex-start;}#pageTransfers [data-transfer-product]{max-width:92px;}}
+.analytics-range-controls{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:10px 0 16px}.analytics-range-controls label{display:grid;gap:5px;color:#765665;font-size:12px;font-weight:700}.analytics-range-controls input{min-height:40px;border:1px solid #ead5df;border-radius:10px;padding:8px 10px;background:#fff;color:#573448}.analytics-range-controls button{min-height:40px}

@@ -67,7 +67,7 @@
     getActiveOutlets: () => request("/api/outlet/aktif"),
     getDailyPreparation: outletId => request(`/api/persiapan-harian${outletId ? `?outletId=${encodeURIComponent(outletId)}` : ""}`),
     getCrewOpeningStock: () => request("/api/dashboard/stok-awal"),
-    getOwnerDashboardAnalytics: () => request("/api/dashboard/analytics"),
+    getOwnerDashboardAnalytics: (filters={}) => { const q=new URLSearchParams(filters); return request(`/api/dashboard/analytics${q.toString()?`?${q}`:""}`); },
     saveDailyPreparation: data => request("/api/persiapan-harian", { method: "POST", body: data }),
     getOutletFuelSettings: () => request("/api/pengaturan/bensin-outlet"),
     saveOutletFuelSettings: daftarTarif => request("/api/pengaturan/bensin-outlet", { method: "POST", body: { daftarTarif } }),
