@@ -1019,22 +1019,29 @@
 
   $('reloadResumeButton')?.addEventListener('click',loadReportResume);
 
-  // RC4.3 — Transfer stok mandiri tanpa menunggu submit laporan.
+  // RC4.5.2 — Transfer mandiri berbasis rute resmi PengaturanRute.
   let transferOutlets=[];
+  let transferRoutes=[];
   let transferProducts=[];
-  function transferStatus(message,type=""){const el=$("standaloneTransferStatus");el.textContent=message;el.className=`report-status ${type}`.trim();}
+  function transferStatus(message,type=""){const el=$("standaloneTransferStatus");if(el){el.textContent=message;el.className=`report-status ${type}`.trim();}}
+  function selectedTransferRoute(){const id=$("transferRoute")?.value;return transferRoutes.find(r=>r.pengaturanRuteId===id)||null;}
+  function refreshTransferRouteOptions(){
+    const user=window.currentNahyezUser||{},origin=$("transferOrigin"),route=$("transferRoute");if(!route)return;
+    const outletId=String(origin?.value||user.outletId||"");route.replaceChildren(new Option("Pilih rute transfer",""));
+    transferRoutes.filter(r=>r.outletAsal===outletId).forEach(r=>{const a=transferOutlets.find(o=>o.outletId===r.outletAsal),b=transferOutlets.find(o=>o.outletId===r.outletTujuan);route.add(new Option(`${r.pengaturanRuteID||r.pengaturanRuteId} — ${a?.namaOutlet||r.outletAsal} mengambil dari ${b?.namaOutlet||r.outletTujuan} — ${formatRupiah(r.nominalBensin||0)}`,r.pengaturanRuteId));});
+    $("transferDestinationDisplay").textContent="Pilih rute untuk melihat outlet pemberi.";$("transferRouteInfo").textContent="Tarif bensin mengikuti konfigurasi rute.";
+  }
   async function loadTransferOutlets(){
-    const user=window.currentNahyezUser||{},origin=$("transferOrigin"),dest=$("transferDestination");
-    const [r,history]=await Promise.all([user.role==="OWNER"?NahyezAPI.getActiveOutlets():Promise.resolve(null),NahyezAPI.getStockTransfers()]);transferOutlets=(r?.outlet||history.outlets||[]);
-    origin.replaceChildren();dest.replaceChildren();
-    if(user.role==="OWNER") {origin.add(new Option("Pilih outlet asal",""));transferOutlets.forEach(o=>origin.add(new Option(o.namaOutlet,o.outletId)));}
-    else {const id=String(user.outletId||"");origin.add(new Option(user.outletNama||id,id));origin.value=id;$("transferOriginWrap").classList.add("hidden");}
-    dest.add(new Option("Pilih outlet tujuan",""));transferOutlets.filter(o=>o.outletId!==origin.value).forEach(o=>dest.add(new Option(o.namaOutlet,o.outletId)));
-    if(user.role==="OWNER")origin.addEventListener("change",()=>{const keep=dest.value;dest.replaceChildren(new Option("Pilih outlet tujuan",""));transferOutlets.filter(o=>o.outletId!==origin.value).forEach(o=>dest.add(new Option(o.namaOutlet,o.outletId)));if([...dest.options].some(x=>x.value===keep))dest.value=keep;loadStandaloneTransferProducts();});
-    await loadStandaloneTransferProducts();
+    const user=window.currentNahyezUser||{},origin=$("transferOrigin");
+    try{const history=await NahyezAPI.getStockTransfers();transferOutlets=history.outlets||[];transferRoutes=history.routes||[];
+      origin.replaceChildren();
+      if(user.role==="OWNER"){origin.add(new Option("Pilih outlet pengambil",""));transferOutlets.forEach(o=>origin.add(new Option(o.namaOutlet,o.outletId)));}
+      else{const id=String(user.outletId||"");origin.add(new Option(user.outletNama||transferOutlets.find(o=>o.outletId===id)?.namaOutlet||id,id));origin.value=id;$("transferOriginWrap").classList.add("hidden");}
+      refreshTransferRouteOptions();await loadStandaloneTransferProducts();
+    }catch(e){transferStatus(e.message||"Gagal memuat rute transfer.","error");}
   }
   async function loadStandaloneTransferProducts(){
-    const outletId=$("transferOrigin").value,host=$("standaloneTransferProducts");if(!outletId){host.textContent="Pilih outlet asal untuk memuat produk.";return;}
+    const outletId=$("transferOrigin").value,host=$("standaloneTransferProducts");if(!outletId){host.textContent="Pilih outlet pengambil untuk memuat produk.";return;}
     host.innerHTML='<div class="report-status">Memuat produk aktif...</div>';
     try{const r=await NahyezAPI.getProductPrices(outletId);transferProducts=r.harga||[];host.replaceChildren();if(!transferProducts.length){host.textContent="Tidak ada produk aktif.";return;}
       transferProducts.forEach(p=>{const row=document.createElement("label");row.className="product-entry-row";row.innerHTML=`<span class="product-entry-name">${escHtml(p.namaProduk)}<small>${escHtml(p.produkId)}</small></span><input class="report-select" type="number" min="0" step="1" value="0" inputmode="numeric" data-transfer-product="${escHtml(p.produkId)}" aria-label="Jumlah ${escHtml(p.namaProduk)}">`;host.appendChild(row);});
@@ -1043,7 +1050,7 @@
   async function loadStandaloneTransferHistory(){
     const host=$("standaloneTransferHistory");host.innerHTML='<div class="report-status">Memuat riwayat transfer...</div>';
     try{const r=await NahyezAPI.getStockTransfers(),items=r.transfers||[];if(!items.length){host.innerHTML='<div class="report-status">Belum ada transfer stok mandiri.</div>';return;}
-      host.replaceChildren();items.forEach(t=>{const card=document.createElement("article");card.className="resume-card";const title=document.createElement("strong");title.textContent=`${t.outletAsal} → ${t.outletTujuan}`;const meta=document.createElement("p");meta.textContent=`${t.transferId} · ${t.tanggal} · ${t.status}`;const detail=document.createElement("p");detail.textContent=(t.items||[]).map(x=>`${x.namaProduk}: ${x.jumlahCup}`).join(" | ");card.append(title,meta,detail);
+      host.replaceChildren();items.forEach(t=>{const card=document.createElement("article");card.className="resume-card";const title=document.createElement("strong");title.textContent=`${t.outletAsalNama||t.outletAsal} mengambil dari ${t.outletTujuanNama||t.outletTujuan}`;const meta=document.createElement("p");meta.textContent=`${t.transferId} · ${t.tanggal} · ${t.status}`;const detail=document.createElement("p");detail.textContent=(t.items||[]).map(x=>`${x.namaProduk}: ${x.jumlahCup}`).join(" | ");card.append(title,meta,detail);
         if(window.currentNahyezUser?.role==="OWNER"&&String(t.status).toUpperCase()!=="BATAL"){
           const editBtn=document.createElement("button");editBtn.type="button";editBtn.className="secondary-action";editBtn.textContent="Koreksi Jumlah Produk";editBtn.addEventListener("click",async()=>{
             const current=(t.items||[]).map(x=>`${x.produkId}=${x.jumlahCup}`).join("\n");
@@ -1059,19 +1066,21 @@
     }catch(e){host.textContent=e.message||"Riwayat transfer gagal dimuat.";}
   }
   async function saveStandaloneTransfer(){
-    const btn=$("saveStandaloneTransfer"),asal=$("transferOrigin").value,tujuan=$("transferDestination").value;
-    if(!asal||!tujuan||asal===tujuan){transferStatus("Pilih outlet asal dan tujuan yang berbeda.","error");return;}
+    const btn=$("saveStandaloneTransfer"),asal=$("transferOrigin").value,route=selectedTransferRoute();
+    if(!asal||!route){transferStatus("Pilih outlet pengambil dan rute transfer yang sesuai.","error");return;}
     const items=[...document.querySelectorAll("[data-transfer-product]")].map(el=>({produkId:el.dataset.transferProduct,jumlahCup:Number(el.value)||0})).filter(x=>x.jumlahCup>0);
-    if(!items.length){transferStatus("Masukkan minimal satu jumlah produk yang akan dipindahkan.","error");return;}
-    if(!window.confirm("Simpan transfer sekarang? Stok asal akan langsung berkurang dan stok tujuan langsung bertambah."))return;
+    if(!items.length){transferStatus("Masukkan minimal satu jumlah produk.","error");return;}
+    const pemberi=transferOutlets.find(o=>o.outletId===route.outletTujuan)?.namaOutlet||route.outletTujuan;
+    if(!window.confirm(`Simpan transfer? ${asal} mengambil stok dari ${pemberi}. Stok ${asal} bertambah dan stok ${pemberi} berkurang. Tarif bensin: ${formatRupiah(route.nominalBensin||0)}.`))return;
     btn.disabled=true;btn.querySelector("span").textContent="Menyimpan...";
-    try{const r=await NahyezAPI.createStockTransfer({outletAsal:asal,outletTujuan:tujuan,items});transferStatus(`${r.pesan||"Transfer berhasil disimpan."} ID: ${r.transferId}`,"success");document.querySelectorAll("[data-transfer-product]").forEach(el=>el.value="0");await loadStandaloneTransferHistory();}
+    try{const r=await NahyezAPI.createStockTransfer({outletAsal:asal,routeId:route.pengaturanRuteId,outletTujuan:route.outletTujuan,items});transferStatus(`${r.pesan||"Transfer berhasil disimpan."} ID: ${r.transferId}`,"success");document.querySelectorAll("[data-transfer-product]").forEach(el=>el.value="0");await loadStandaloneTransferHistory();}
     catch(e){transferStatus(e.message||"Transfer gagal disimpan.","error");}
     finally{btn.disabled=false;btn.querySelector("span").textContent="Simpan Transfer Stok";}
   }
+  $("transferOrigin")?.addEventListener("change",async()=>{refreshTransferRouteOptions();await loadStandaloneTransferProducts();});
+  $("transferRoute")?.addEventListener("change",()=>{const r=selectedTransferRoute();if(!r)return;const name=transferOutlets.find(o=>o.outletId===r.outletTujuan)?.namaOutlet||r.outletTujuan;$("transferDestinationDisplay").textContent=`${name} (pemberi stok)`;$("transferRouteInfo").textContent=`Kode ${r.pengaturanRuteId} · Tarif bensin ${formatRupiah(r.nominalBensin||0)} · ${transferOutlets.find(o=>o.outletId===r.outletAsal)?.namaOutlet||r.outletAsal} mengambil stok dari ${name}.`;});
   $("saveStandaloneTransfer")?.addEventListener("click",saveStandaloneTransfer);
   $("reloadStandaloneTransfers")?.addEventListener("click",loadStandaloneTransferHistory);
-  $("transferDestination")?.addEventListener("change",()=>transferStatus("Periksa kembali rincian sebelum menyimpan transfer."));
 
   // Sidebar navigation V2.5. Dashboard content is retained; unfinished modules are clearly marked.
   function activatePage(pageId) {
