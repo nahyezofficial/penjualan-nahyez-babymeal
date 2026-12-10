@@ -174,6 +174,11 @@
           <div class="section-heading transaction-subhead"><div><p class="section-kicker">PELUNASAN</p><h3>Pembayaran Piutang Lama</h3><p>Catat pembayaran berdasarkan pelanggan yang melunasi utangnya.</p></div><button class="secondary-action" id="addDebtPaymentRow" type="button">+ Tambah</button></div>
           <div id="debtPaymentRows" class="transaction-rows"></div>
         </div>
+        <div class="report-panel transaction-subpanel expense-subpanel">
+          <div class="section-heading transaction-subhead"><div><p class="section-kicker">PENGELUARAN OPERASIONAL</p><h3>Pengeluaran Lain-Lain</h3><p>Catat pengeluaran tunai di luar transaksi penjualan. Total pengeluaran akan mengurangi setoran tunai.</p></div><button class="secondary-action" id="addOtherExpenseRow" type="button">+ Tambah Pengeluaran</button></div>
+          <div id="otherExpenseRows" class="transaction-rows"></div>
+          <div class="expense-total-row"><span>Total Pengeluaran Lain-Lain</span><strong id="otherExpenseTotal">Rp0</strong></div>
+        </div>
         <label class="field-label" for="reportNoteInput">Catatan laporan (opsional)</label><textarea id="reportNoteInput" class="report-select" rows="3" placeholder="Catatan tambahan untuk laporan hari ini"></textarea>
         <div id="workspaceStatus" class="report-status" aria-live="polite">Lengkapi seluruh komponen, lalu periksa laporan sebelum Submit.</div>
         <button id="saveProductDetailsButton" class="report-action" type="button" disabled><span>Review Laporan</span><b>→</b></button>

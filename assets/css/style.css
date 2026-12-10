@@ -345,3 +345,11 @@ body{
 
 /* RC4.5.9.2 — ringkasan setoran tunai per outlet pada dashboard Owner. */
 .owner-cash-summary{background:linear-gradient(135deg,#fff 0%,#fff8fb 100%);border:1px solid #efd8e3;border-radius:18px;padding:18px;box-shadow:0 8px 24px rgba(107,54,78,.06)}.owner-cash-summary-head h3{margin:5px 0;color:#573448;font-size:16px}.owner-cash-summary-head p{margin:4px 0 14px;color:#8b7781;font-size:12px}.owner-cash-outlet-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.owner-cash-outlet-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;border:1px solid #f0dce5;border-radius:12px;background:#fff;padding:11px 13px}.owner-cash-outlet-row span{display:grid;gap:3px;min-width:0}.owner-cash-outlet-row span strong{font-size:13px;color:#573448;overflow-wrap:anywhere}.owner-cash-outlet-row span small{font-size:10px;color:#9a8790}.owner-cash-outlet-row>b{font-size:13px;color:#2e8059;white-space:nowrap}.owner-cash-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:14px 15px;border-radius:12px;background:#fff0f5;border:1px solid #edc8d8;color:#7a3f5a;font-weight:800}.owner-cash-total strong{font-size:clamp(17px,2vw,22px);color:#c94f83;white-space:nowrap}@media(max-width:640px){.owner-cash-summary{padding:14px}.owner-cash-outlet-list{grid-template-columns:1fr}.owner-cash-outlet-row{padding:10px 11px}.owner-cash-total{align-items:flex-start;flex-direction:column}}
+
+/* RC4.5.9.3 — input pengeluaran lain-lain */
+.expense-subpanel{margin-top:14px}
+.expense-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(120px,.8fr) 34px;gap:8px;align-items:center}
+.expense-row input{width:100%;height:42px;min-width:0;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:600 12px 'DM Sans'}
+.expense-total-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:12px;border-radius:10px;background:#fff0f6;color:var(--ink);font-size:12px;font-weight:700}
+.expense-total-row strong{color:#bd4f82;font-size:15px}
+@media(max-width:620px){.expense-row{grid-template-columns:minmax(0,1fr) 115px 32px}.expense-row input{font-size:11px}}
