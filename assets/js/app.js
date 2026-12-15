@@ -930,19 +930,27 @@
       statusBox.textContent=state==='MENUNGGU_PEMERIKSAAN'?'Periksa seluruh data. Persetujuan akan mengunci laporan menjadi FINAL.':'Laporan ini bukan antrean persetujuan aktif; hanya dapat dilihat.';statusBox.className='report-status '+(state==='MENUNGGU_PEMERIKSAAN'?'success':'warning');
     }catch(e){body.innerHTML='<div class="report-status error">Gagal memuat detail laporan.</div>';statusBox.textContent=e.message||'Terjadi kesalahan.';statusBox.className='report-status error';}
   }
+  function _isStandaloneTransferForCorrection(t){
+    return String(t?.SumberTransaksi||'').trim().toUpperCase()==='MANDIRI' || String(t?.NomorTransfer||'').trim().toUpperCase()==='MANDIRI';
+  }
   function renderOwnerCorrectionEditor(r){
     const panel=$('ownerCorrectionPanel'),report=r.report||{},details=r.detail||[];
+    // Transfer mandiri memiliki TransferID dan mutasi sendiri. Ia tetap tampil
+    // pada review, tetapi tidak boleh dikirim ulang sebagai transfer laporan.
+    // Jangan deduplikasi berdasarkan rute/jumlah: dua TransferID berbeda adalah
+    // dua transaksi sah walaupun produk dan jumlah cup-nya identik.
+    const correctionTransfers=(r.transfers||[]).filter(t=>!_isStandaloneTransferForCorrection(t));
     const productRows=details.map(x=>`<div class="owner-correction-row"><label>${escHtml(x.namaProduk)}</label><input type="number" min="0" step="1" data-corr-sold="${escHtml(x.produkId)}" value="${Number(x.jumlahTerjual)||0}" aria-label="Jumlah terjual ${escHtml(x.namaProduk)}"><input type="number" min="0" step="1" data-corr-free="${escHtml(x.produkId)}" value="${Number(x.jumlahGratis)||0}" aria-label="Jumlah gratis ${escHtml(x.namaProduk)}"></div>`).join('');
     const debts=(r.debts||[]).map(x=>`<div class="owner-correction-row"><label>${escHtml(x.NamaPelanggan||x.PelangganID)} · ${escHtml(x.PelangganID)}</label><input type="number" min="0" step="1" data-corr-debt="${escHtml(x.PelangganID)}" value="${Number(x.NominalUtang)||0}" aria-label="Piutang ${escHtml(x.PelangganID)}"><span class="owner-correction-hint">Piutang</span></div>`).join('');
     const paid=(r.debtPayments||[]).map(x=>`<div class="owner-correction-row"><label>${escHtml(x.PelangganID)}</label><input type="number" min="0" step="1" data-corr-paid="${escHtml(x.PelangganID)}" value="${Number(x.NominalPembayaran)||0}" aria-label="Pembayaran piutang ${escHtml(x.PelangganID)}"><span class="owner-correction-hint">Pembayaran</span></div>`).join('');
     const otherExpenseInputs=(r.otherExpenses||[]).map((x,i)=>`<div class="owner-correction-row owner-correction-expense-row"><input type="text" maxlength="160" data-corr-expense-desc="${i}" value="${escHtml(x.DeskripsiPengeluaran||'')}" aria-label="Deskripsi pengeluaran"><input type="number" min="0" step="1" data-corr-expense-amount="${i}" value="${Number(x.NominalPengeluaran)||0}" aria-label="Nominal pengeluaran"><button type="button" class="secondary-action" data-corr-remove-expense>Hapus</button></div>`).join('');
-    const transferRows=(r.transfers||[]).map(t=>{const items=(r.transferDetails||[]).filter(x=>x.TransferID===t.TransferID);return `<div class="owner-correction-transfer" data-corr-existing-transfer="${escHtml(t.TransferID)}"><p><b>${escHtml(t.OutletAsal)} → ${escHtml(t.OutletTujuan)}</b></p>${items.map(x=>`<div class="owner-correction-row"><label>${escHtml(x.NamaProduk)}</label><input type="number" min="0" step="1" data-corr-transfer-qty="${escHtml(t.TransferID+'::'+x.ProdukID)}" value="${Number(x.JumlahCup)||0}" aria-label="Jumlah transfer ${escHtml(x.NamaProduk)}"><span class="owner-correction-hint">Cup</span></div>`).join('')||'<p class="owner-correction-hint">Detail transfer tidak tersedia.</p>'}</div>`;}).join('');
+    const transferRows=correctionTransfers.map(t=>{const items=(r.transferDetails||[]).filter(x=>x.TransferID===t.TransferID);return `<div class="owner-correction-transfer" data-corr-existing-transfer="${escHtml(t.TransferID)}"><p><b>${escHtml(t.OutletAsal)} → ${escHtml(t.OutletTujuan)}</b></p>${items.map(x=>`<div class="owner-correction-row"><label>${escHtml(x.NamaProduk)}</label><input type="number" min="0" step="1" data-corr-transfer-qty="${escHtml(t.TransferID+'::'+x.ProdukID)}" value="${Number(x.JumlahCup)||0}" aria-label="Jumlah transfer ${escHtml(x.NamaProduk)}"><span class="owner-correction-hint">Cup</span></div>`).join('')||'<p class="owner-correction-hint">Detail transfer tidak tersedia.</p>'}</div>`;}).join('');
     panel.innerHTML=`<h3>Perbaiki Laporan</h3><p class="owner-correction-hint">Koreksi hanya berlaku untuk laporan hari ini yang berstatus Menunggu Pemeriksaan. Pastikan seluruh rincian benar sebelum menyimpan.</p>
       <h4>Produk Terjual / Gratis</h4><div class="owner-correction-row"><label><b>Produk</b></label><b>Terjual</b><b>Gratis</b></div>${productRows||'<p class="owner-correction-hint">Tidak ada rincian produk.</p>'}
       <h4>Pembayaran</h4><div class="owner-correction-grid"><label class="owner-correction-field">QRIS (Rp)<input id="corrQris" type="number" min="0" step="1" value="${Number((r.payments||[]).find(x=>String(x.JenisPembayaran).toUpperCase()==='QRIS')?.Nominal)||0}"></label><label class="owner-correction-field">Transfer (Rp)<input id="corrTransferPayment" type="number" min="0" step="1" value="${Number((r.payments||[]).find(x=>String(x.JenisPembayaran).toUpperCase()==='TRANSFER')?.Nominal)||0}"></label></div>
       <h4>Piutang Baru</h4><div id="corrExistingDebts">${debts||'<p class="owner-correction-hint">Belum ada piutang pada laporan ini.</p>'}</div><div id="corrDebtExtraRows"></div><button type="button" class="secondary-action" id="corrAddDebt">+ Tambah Pelanggan Berutang</button><h4>Pembayaran Piutang</h4><div id="corrExistingPaid">${paid||'<p class="owner-correction-hint">Belum ada pembayaran piutang pada laporan ini.</p>'}</div><div id="corrPaidExtraRows"></div><button type="button" class="secondary-action" id="corrAddPaid">+ Tambah Pembayaran Pelanggan</button>
       <h4>Pengeluaran Lain-Lain</h4><div id="corrExpenseRows">${otherExpenseInputs}</div><button type="button" class="secondary-action" id="corrAddExpense">+ Tambah Pengeluaran</button>
-      <h4>Transfer Stok</h4><div id="corrTransferHint" class="owner-correction-hint">${(r.transfers||[]).length?'Ubah jumlah cup transfer yang sudah tercatat atau tambahkan transfer yang terlewat. Maksimal dua transaksi transfer per laporan.':'Belum ada transfer stok. Owner dapat menambahkan transfer yang terlewat (maksimal dua transaksi).'}</div><div id="corrExistingTransferRows">${transferRows}</div><div id="corrNewTransferRows"></div><button type="button" class="secondary-action" id="corrAddTransfer">+ Tambah Transfer Stok</button>
+      <h4>Transfer Stok</h4><div id="corrTransferHint" class="owner-correction-hint">${correctionTransfers.length?'Koreksi hanya berlaku untuk transfer laporan berdasarkan TransferID. Transfer mandiri tetap tercatat terpisah dan tidak dikirim ulang. Setiap TransferID berbeda tetap merupakan transaksi tersendiri.':'Tidak ada transfer laporan yang perlu dikoreksi. Transfer mandiri tetap tampil pada review dan dikelola melalui menu Transfer Stok Antar Outlet.'}</div><div id="corrExistingTransferRows">${transferRows}</div><div id="corrNewTransferRows"></div><button type="button" class="secondary-action" id="corrAddTransfer">+ Tambah Transfer Stok</button>
       <label class="owner-correction-field">Catatan Crew<textarea id="corrNote" rows="2" maxlength="500">${escHtml(report.Catatan||'')}</textarea></label>
       <label class="owner-correction-field">Alasan Koreksi Owner *<textarea id="corrReason" rows="2" maxlength="1000" placeholder="Contoh: jumlah penjualan Bubur Ayam salah input"></textarea></label>
       <div class="owner-correction-actions"><button type="button" class="secondary-action" id="corrPreviewButton">Hitung Ulang / Preview</button><button type="button" class="report-action" id="corrSaveButton" disabled><span>Simpan Koreksi</span><b>→</b></button></div><div id="corrResult" class="owner-correction-result" aria-live="polite">Lakukan preview sebelum menyimpan.</div>`;
@@ -988,21 +996,21 @@
       panel.querySelectorAll('[data-corr-new-paid-customer]').forEach(row=>{const id=row.value,amount=Number(row.closest('.owner-correction-customer-row')?.querySelector('[data-corr-new-paid-amount]')?.value||0);if(id&&amount>0)daftarPembayaranPiutang.push({pelangganId:id,nominal:amount});});
       const daftarPengeluaranLainLain=[...panel.querySelectorAll('.owner-correction-expense-row')].map(row=>({deskripsi:row.querySelector('[data-corr-expense-desc]')?.value||'',nominal:Number(row.querySelector('[data-corr-expense-amount]')?.value||0)})).filter(x=>x.deskripsi.trim()||x.nominal>0);
       let daftarTransfer=[];
-      if((r.transfers||[]).length||panel.querySelectorAll('[data-corr-new-transfer]').length){
+      if(correctionTransfers.length||panel.querySelectorAll('[data-corr-new-transfer]').length){
         await ensureTransferReferences();
-        for(const t of (r.transfers||[])){
+        for(const t of correctionTransfers){
           const route=correctionReference.rute.find(x=>x.outletAsal===t.OutletAsal&&x.outletTujuan===t.OutletTujuan);
           if(!route)throw new Error(`Rute ${t.OutletAsal} → ${t.OutletTujuan} tidak aktif atau tidak tersedia. Periksa Pengaturan Rute.`);
           const items=(r.transferDetails||[]).filter(x=>x.TransferID===t.TransferID).map(x=>({produkId:x.ProdukID,jumlahCup:Number(panel.querySelector(`[data-corr-transfer-qty="${CSS.escape(t.TransferID+'::'+x.ProdukID)}"]`)?.value||0)})).filter(x=>x.jumlahCup>0);
           if((r.transferDetails||[]).some(x=>x.TransferID===t.TransferID&&!x.ProdukID))throw new Error('Detail produk transfer lama tidak lengkap.');
-          if(items.length)daftarTransfer.push({pengaturanRuteId:route.pengaturanRuteId,daftarProduk:items});
+          if(items.length)daftarTransfer.push({transferId:String(t.TransferID),pengaturanRuteId:route.pengaturanRuteId,daftarProduk:items});
         }
         panel.querySelectorAll('[data-corr-new-transfer]').forEach(row=>{
           const routeId=row.querySelector('[data-corr-new-transfer-route]')?.value||'';
           const items=[...row.querySelectorAll('[data-corr-new-transfer-qty]')].map(input=>({produkId:input.dataset.corrNewTransferQty,jumlahCup:Number(input.value||0)})).filter(x=>x.jumlahCup>0);
           if(!routeId)throw new Error('Pilih rute untuk transfer stok tambahan.');
           if(!items.length)throw new Error('Masukkan minimal satu jumlah produk pada transfer tambahan.');
-          daftarTransfer.push({pengaturanRuteId:routeId,daftarProduk:items});
+          daftarTransfer.push({isNew:true,pengaturanRuteId:routeId,daftarProduk:items});
         });
       }
       return {laporanId:r.laporanId,daftarProduk,qris:Number($('corrQris').value||0),transferPembayaran:Number($('corrTransferPayment').value||0),daftarPiutang,daftarPembayaranPiutang,daftarPengeluaranLainLain,daftarTransfer,catatan:$('corrNote').value||''};
